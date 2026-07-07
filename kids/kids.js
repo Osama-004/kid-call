@@ -53,5 +53,49 @@ export async function getAllKids(req, res, next) {
 }
 
 export async function callKid(req, res, next) {
-    
+    const kid_id = req.params.id;
+    const client = await createSupabaseClient();
+
+    const { data: kid, error: kidError } = await client
+        .from("kids")
+        .select("*")
+        .eq("id", kid_id)
+        .single();
+
+    if (kidError || !kid) {
+        throw new AppError("Kid not found", 404, kidError);
+    }
+
+    // إنشاء Call
+    const { data: call, error: callError } = await client
+        .from("calls")
+        .insert({
+            kid_id,
+            user_id: req.user.id
+        })
+        .select()
+        .single();
+
+    if (callError) {
+        throw new AppError("Could not initiate call", 500, callError);
+    }
+
+    const { error: logError } = await client
+        .from("call_logs")
+        .insert({
+            call_id: call.id,
+            kid_id,
+            user_id: req.user.id,
+            action: "initiated"
+        });
+
+    if (logError) {
+        throw new AppError("Could not create call log", 500, logError);
+    }
+
+    return res.status(200).json({
+        success: true,
+        message: "Call initiated successfully",
+        data: call
+    });
 }

@@ -53,5 +53,63 @@ export async function getAllKids(req, res, next) {
 }
 
 export async function callKid(req, res, next) {
-    
+    const client = await createSupabaseClient();
+
+    const kid_id = Number(req.params.id ?? req.body.kid_id);
+
+    if (!kid_id) {
+        throw new AppError("Kid id is required", 400);
+    }
+
+     const { data: kid, error: kidError } = await client
+        .from("kids")
+        .select("id")
+        .eq("id", kid_id)
+        .maybeSingle();
+
+    if (kidError) {
+        throw new AppError("Could not verify kid", 500, kidError);
+    }
+
+    if (!kid) {
+        throw new AppError("Kid not found", 404);
+    }
+
+     const { data: existingCall, error: existingError } = await client
+        .from("calls")
+        .select("id")
+        .eq("user_id", req.user.id)
+        .eq("kid_id", kid_id)
+        .maybeSingle();
+
+    if (existingError) {
+        throw new AppError("Could not check active calls", 500, existingError);
+    }
+
+    if (existingCall) {
+         const { error } = await client
+            .from("calls")
+            .update({
+                timestamp: new Date().toISOString(),
+            })
+            .eq("id", existingCall.id);
+
+        if (error) {
+            throw new AppError("Could not update call", 500, error);
+        }
+    } else {
+         const { error } = await client
+            .from("calls")
+            .insert({
+                user_id: req.user.id,
+                kid_id,
+                timestamp: new Date().toISOString(),
+            });
+
+        if (error) {
+            throw new AppError("Could not create call", 500, error);
+        }
+    }
+
+    return res.sendStatus(200);
 }

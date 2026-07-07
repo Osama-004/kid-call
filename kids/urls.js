@@ -7,4 +7,5 @@ export const router = express.Router();
 router.post('/', validateAddingKid, addKid);
 
 router.get('/:id', validateGetKidsOf, getKidsOf);
+router.get('/:id/call', validateGetKidsOf, callKid);
 
